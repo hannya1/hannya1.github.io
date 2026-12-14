@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Timun Mas: Lari! — Game On</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{background:#0b2e1f;font-family:system-ui,sans-serif;color:#fff;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+h1{font-size:22px;padding:12px 8px 4px;text-align:center}h1 b{color:#ffd23f}
+p.sub{font-size:13px;opacity:.85;padding-bottom:8px;text-align:center}
+#wrap{position:relative;width:min(96vw,900px)}
+canvas{width:100%;display:block;border-radius:14px;background:#87ceeb;touch-action:none;box-shadow:0 10px 40px #0008}
+#hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font-weight:800;text-shadow:0 2px 4px #000;font-size:clamp(13px,2.6vw,19px);pointer-events:none}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#0009;border-radius:14px;text-align:center;padding:20px}
+#msg h2{font-size:clamp(24px,6vw,44px);color:#ffd23f}#msg p{max-width:520px;line-height:1.5}
+button{background:#ffd23f;border:0;border-radius:999px;padding:14px 34px;font-size:19px;font-weight:900;cursor:pointer}
+#btns{display:flex;gap:10px;padding:12px;flex-wrap:wrap;justify-content:center}
+#btns button{padding:13px 20px;font-size:16px;background:#1e7a4d;color:#fff}
+#btns button:active{transform:scale(.95)}
+footer{font-size:12px;opacity:.75;padding:0 12px 18px;text-align:center;line-height:1.6}
+</style></head><body>
+<h1>🥒 <b>TIMUN MAS: LARI!</b> 👹</h1>
+<p class="sub">Lari dari Buto Ijo • kumpulin timun emas • lempar 4 benda sakti!</p>
+<div id="wrap"><canvas id="c" width="900" height="506"></canvas>
+<div id="hud"><span id="score">🥒 0</span><span id="dist">0 m</span><span id="hearts">❤️❤️❤️</span></div>
+<div id="msg"><h2>TIMUN MAS: LARI!</h2>
+<p>Buto Ijo mengejarmu! <b>Spasi / tap</b> = lompat, <b>↓</b> = merunduk.<br>
+Ambil benda sakti lalu tekan <b>1</b> Biji 🌱 <b>2</b> Garam 🧂 <b>3</b> Cabai 🌶️ <b>4</b> Terasi 🟤<br>buat ngelambatin raksasa. Jangan sampai ketangkap!</p>
+<button id="start">▶ MAIN</button></div></div>
+<div id="btns">
+<button data-k="jump">⬆ LOMPAT</button><button data-k="duck">⬇ RUNDUK</button>
+<button data-k="1">🌱 Biji</button><button data-k="2">🧂 Garam</button>
+<button data-k="3">🌶️ Cabai</button><button data-k="4">🟤 Terasi</button></div>
+<footer>Hero Timun Mas dibuat dengan Meshy • @MeshyAI #MeshyCreator #GameOn<br>Cerita rakyat Indonesia — Timun Mas vs Buto Ijo</footer>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=900,H=506,GY=430;
+let run=false,t=0,dist=0,score=0,hearts=3,speed=6,inv=0,shake=0;
+let py=GY,vy=0,duck=0,ogreX=60,ogreSlow=0,effect=null,fxT=0;
+let obs=[],pick=[],parts=[],inv4=[1,1,1,1],spawnT=0,pickT=140;
+const POW=[{e:'🌱',n:'BIJI → HUTAN!',c:'#2e9e4f'},{e:'🧂',n:'GARAM → LAUTAN!',c:'#35a7e8'},{e:'🌶️',n:'CABAI → SEMAK DURI!',c:'#e84a35'},{e:'🟤',n:'TERASI → LUMPUR!',c:'#8a5a2b'}];
+function reset(){t=0;dist=0;score=0;hearts=3;speed=6;py=GY;vy=0;ogreX=55;ogreSlow=0;effect=null;obs=[];pick=[];parts=[];inv4=[1,1,1,1];spawnT=70;pickT=120;inv=0}
+function jump(){if(run&&py>=GY-2){vy=-16.5}}
+function power(i){if(!run||inv4[i]<=0)return;inv4[i]--;effect=i;fxT=150;ogreSlow=210;ogreX=Math.max(20,ogreX-90);
+ for(let k=0;k<50;k++)parts.push({x:200+Math.random()*650,y:GY-Math.random()*160,vx:-2-Math.random()*4,vy:-Math.random()*3,l:60,c:POW[i].c,s:3+Math.random()*6});}
+function hit(){if(inv>0)return;hearts--;inv=90;shake=14;ogreX+=55;if(hearts<=0)gameOver()}
+function gameOver(){run=false;const m=document.getElementById('msg');m.style.display='flex';
+ m.innerHTML=`<h2>${dist>800?'🎉 LOLOS!':'👹 KETANGKAP!'}</h2><p>Jarak <b>${Math.floor(dist)} m</b> • Timun emas <b>${score}</b> 🥒<br>${dist>800?'Timun Mas berhasil kabur dari Buto Ijo!':'Coba lagi, pakai benda sakti di saat yang tepat!'}</p><button onclick="start()">▶ MAIN LAGI</button>`}
+function start(){reset();run=true;document.getElementById('msg').style.display='none'}
+document.getElementById('start').onclick=start;
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();run?jump():start()}
+ if(e.code==='ArrowDown')duck=18;['1','2','3','4'].forEach((k,i)=>{if(e.key===k)power(i)})});
+cv.addEventListener('pointerdown',()=>run?jump():start());
+document.querySelectorAll('#btns button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();const k=b.dataset.k;
+ if(k==='jump')jump();else if(k==='duck')duck=18;else power(+k-1)}));
+function tree(px,s){x.fillStyle='#6b4423';x.fillRect(px,GY-70*s,12*s,70*s);x.fillStyle='#1e7a4d';
+ [[0,-105,52],[-38,-78,38],[38,-78,38]].forEach(a=>{x.beginPath();x.arc(px+6*s+a[0]*s,GY+a[1]*s,a[2]*s,0,7);x.fill()})}
+function hero(px,feet){const r=Math.sin(t*.45)*10,bob=Math.abs(Math.sin(t*.45))*6,f=feet-bob;
+ x.strokeStyle='#f0be96';x.lineWidth=9;x.lineCap='round';
+ x.beginPath();x.moveTo(px,f-52);x.lineTo(px+r,f-4);x.moveTo(px,f-52);x.lineTo(px-r,f-4);x.stroke();
+ x.fillStyle='#963c5a';x.beginPath();x.moveTo(px-20,f-78);x.lineTo(px+20,f-78);x.lineTo(px+27,f-38);x.lineTo(px-27,f-38);x.fill();
+ x.fillStyle='#1e9660';x.fillRect(px-19,f-118,38,44);
+ x.strokeStyle='#ffc83c';x.lineWidth=7;x.beginPath();x.moveTo(px-17,f-114);x.lineTo(px+16,f-78);x.stroke();
+ x.strokeStyle='#f0be96';x.lineWidth=8;x.beginPath();x.moveTo(px-16,f-108);x.lineTo(px-34,f-78-r*.6);x.moveTo(px+16,f-108);x.lineTo(px+34,f-78+r*.6);x.stroke();
+ x.fillStyle='#f8cda5';x.beginPath();x.arc(px,f-140,24,0,7);x.fill();
+ x.fillStyle='#231919';x.beginPath();x.arc(px,f-150,25,Math.PI,0);x.fill();x.beginPath();x.arc(px+22,f-168,12,0,7);x.fill();
+ x.fillStyle='#fff';x.beginPath();x.arc(px+24,f-176,6,0,7);x.fill();
+ x.fillStyle='#28201e';x.beginPath();x.arc(px+9,f-140,3,0,7);x.fill();
+ x.strokeStyle='#a0463c';x.lineWidth=3;x.beginPath();x.arc(px+8,f-130,7,.2,2.4);x.stroke()}
+function ogre(px,feet){const r=Math.sin(t*.32)*14,f=feet-Math.abs(Math.sin(t*.32))*5;
+ x.strokeStyle='#3c8c46';x.lineWidth=17;x.lineCap='round';
+ x.beginPath();x.moveTo(px,f-78);x.lineTo(px+r,f-4);x.moveTo(px,f-78);x.lineTo(px-r,f-4);x.stroke();
+ x.fillStyle='#5a3c28';x.beginPath();x.moveTo(px-36,f-112);x.lineTo(px+36,f-112);x.lineTo(px+42,f-52);x.lineTo(px-42,f-52);x.fill();
+ x.fillStyle='#46a550';x.fillRect(px-42,f-196,84,92);x.fillStyle='#8ccd78';x.beginPath();x.ellipse(px,f-140,30,42,0,0,7);x.fill();
+ x.strokeStyle='#3c9650';x.lineWidth=15;x.beginPath();x.moveTo(px+38,f-182);x.lineTo(px+88,f-118+Math.sin(t*.32)*10);x.moveTo(px-38,f-182);x.lineTo(px-72,f-112);x.stroke();
+ x.fillStyle='#55b45a';x.beginPath();x.arc(px,f-224,34,0,7);x.fill();
+ x.fillStyle='#46a550';[[-1],[1]].forEach(s=>{x.beginPath();x.moveTo(px+s[0]*30,f-236);x.lineTo(px+s[0]*62,f-258);x.lineTo(px+s[0]*32,f-210);x.fill()});
+ x.fillStyle='#fffff0';[-14,14].forEach(o=>{x.beginPath();x.arc(px+o,f-230,9,0,7);x.fill()});
+ x.fillStyle='#c82828';[-14,14].forEach(o=>{x.beginPath();x.arc(px+o+3,f-230,4,0,7);x.fill()});
+ x.fillStyle='#fff';[-16,16].forEach(o=>{x.beginPath();x.moveTo(px+o-7,f-202);x.lineTo(px+o+7,f-202);x.lineTo(px+o,f-222);x.fill()});
+ x.fillStyle='#1e3c23';for(let i=-2;i<3;i++){x.beginPath();x.moveTo(px+i*13-7,f-252);x.lineTo(px+i*13+7,f-252);x.lineTo(px+i*13,f-282);x.fill()}}
+function draw(){x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake--}
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#7ec8f7');g.addColorStop(.65,'#cdeffd');g.addColorStop(1,'#ffe9b0');x.fillStyle=g;x.fillRect(-20,-20,W+40,H+40);
+ x.fillStyle='#ffd23f';x.beginPath();x.arc(800,72,40,0,7);x.fill();
+ x.fillStyle='#ffffffcc';for(let i=0;i<5;i++){const cx=((i*230-t*1.2)%1050+1050)%1050-60;x.beginPath();x.ellipse(cx,60+i*22,52,17,0,0,7);x.fill()}
+ x.fillStyle='#5da86b';x.beginPath();x.moveTo(0,GY);for(let i=0;i<=9;i++)x.lineTo(i*110,GY-70-((i*53)%60));x.lineTo(W,GY);x.fill();
+ for(let i=0;i<7;i++){const px=((i*170-t*speed*.45)%1190+1190)%1190-120;tree(px,.8+(i%3)*.22)}
+ x.fillStyle='#8a5a2b';x.fillRect(-20,GY,W+40,H-GY);x.fillStyle='#c98d4b';x.fillRect(-20,GY,W+40,14);
+ x.fillStyle='#a06a35';for(let i=0;i<14;i++){const px=((i*83-t*speed)%1100+1100)%1100-80;x.fillRect(px,GY+34+(i%3)*16,44,7)}
+ if(effect!==null&&fxT>0){x.globalAlpha=Math.min(.85,fxT/60);x.fillStyle=POW[effect].c;
+  if(effect===1){x.beginPath();x.moveTo(0,GY+8);for(let i=0;i<=18;i++)x.lineTo(i*52,GY-26+Math.sin(t*.3+i)*16);x.lineTo(W,GY+30);x.lineTo(0,GY+30);x.fill()}
+  else if(effect===3){x.fillRect(0,GY-6,W,42)}
+  else for(let i=0;i<9;i++)tree(60+i*100,1.15);
+  x.globalAlpha=1;x.font='900 40px system-ui';x.textAlign='center';x.lineWidth=8;x.strokeStyle='#000a';
+  const s=POW[effect].e+' '+POW[effect].n;x.strokeText(s,W/2,92);x.fillStyle='#fff';x.fillText(s,W/2,92)}
+ pick.forEach(p=>{x.font='34px serif';x.textAlign='center';x.fillText(p.e,p.x,p.y+Math.sin(t*.15+p.x)*5)});
+ obs.forEach(o=>{x.font=(o.air?'38px':'46px')+' serif';x.textAlign='center';x.fillText(o.e,o.x,o.y)});
+ ogre(ogreX,GY);
+ if(!(inv>0&&t%8<4))hero(270,duck>0&&py>=GY-2?GY+26:py);
+ parts.forEach(p=>{x.globalAlpha=Math.min(1,p.l/40);x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,p.s,0,7);x.fill()});x.globalAlpha=1;
+ x.font='700 17px system-ui';x.textAlign='left';POW.forEach((p,i)=>{x.globalAlpha=inv4[i]?1:.3;x.fillText(`${i+1} ${p.e}×${inv4[i]}`,14+i*86,H-14)});x.globalAlpha=1;
+ x.restore();
+ document.getElementById('score').textContent='🥒 '+score;
+ document.getElementById('dist').textContent=Math.floor(dist)+' m';
+ document.getElementById('hearts').textContent='❤️'.repeat(Math.max(0,hearts))||'💔'}
+function step(){requestAnimationFrame(step);if(!run){t++;draw();return}
+ t++;dist+=speed*.09;speed=6+Math.min(6,dist/350);if(inv>0)inv--;if(duck>0)duck--;if(fxT>0)fxT--;else effect=null;
+ vy+=.95;py+=vy;if(py>GY){py=GY;vy=0}
+ ogreX+=ogreSlow>0?-.55:.028;if(ogreSlow>0)ogreSlow--;ogreX=Math.max(25,Math.min(205,ogreX));
+ if(ogreX>=200)hit(),ogreX=120;
+ if(--spawnT<=0){spawnT=62+Math.random()*55;const air=Math.random()<.3;
+  obs.push({x:W+50,y:air?GY-92:GY-6,e:air?'🦇':['🪨','🌵','🪵'][Math.floor(Math.random()*3)],air})}
+ if(--pickT<=0){pickT=150+Math.random()*130;const r=Math.random();
+  if(r<.55)pick.push({x:W+40,y:GY-70-Math.random()*90,e:'🥒',k:'cuke'});
+  else{const i=Math.floor(Math.random()*4);pick.push({x:W+40,y:GY-80,e:POW[i].e,k:i})}}
+ const hx=270,hy=duck>0&&py>=GY-2?GY-52:py-84;
+ obs=obs.filter(o=>{o.x-=speed;if(Math.abs(o.x-hx)<38&&Math.abs((o.air?o.y-16:o.y-24)-hy)<(duck>0?34:62)){hit();return false}return o.x>-60});
+ pick=pick.filter(p=>{p.x-=speed;if(Math.abs(p.x-hx)<46&&Math.abs(p.y-hy)<78){
+   if(p.k==='cuke')score++;else inv4[p.k]++;return false}return p.x>-60});
+ parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.l--;return p.l>0});
+ draw()}
+step();
+</script></body></html>
